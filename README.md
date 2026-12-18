@@ -8,10 +8,10 @@ Node.js 20 oder neuer. Kein npm install erforderlich.
 
 ```bash
 npm test
-python3 -m http.server 8080
+node server.mjs --offline
 ```
 
-Öffne http://localhost:8080. Auf GitHub Pages funktioniert der Offline-Modus ebenfalls. Nach dem ersten erfolgreichen Laden kann der Service Worker die Oberfläche offline bereitstellen. Auf Apple-Geräten kannst du die Seite über „Zum Home-Bildschirm“ hinzufügen (sofern vom jeweiligen Browser unterstützt). Die Datei nicht per Doppelklick öffnen: ES-Module benötigen einen HTTP-Server.
+Öffne http://127.0.0.1:8787. Auf GitHub Pages funktioniert der Offline-Modus ebenfalls. Nach dem ersten erfolgreichen Laden kann der Service Worker die Oberfläche offline bereitstellen. Auf Apple-Geräten kannst du die Seite über „Zum Home-Bildschirm“ hinzufügen (sofern vom jeweiligen Browser unterstützt). Die Datei nicht per Doppelklick öffnen: ES-Module benötigen einen HTTP-Server.
 
 ## Deine alten Daten
 
@@ -41,7 +41,7 @@ node --env-file=.env server.mjs
 
 Für den Zugriff vom iPhone/iPad braucht der Server eine private, per HTTPS erreichbare Adresse (z. B. einen privaten VPN-Zugang mit HTTPS-Reverse-Proxy auf deinen bestehenden Host). Der Standard bindet nur an localhost. Nur bei entsprechend abgesichertem Setup die Bind-Adresse ändern. Niemals einen unverschlüsselten Internet-Port veröffentlichen. Das Backend ist ein Single-User-Dienst; kein Mehrbenutzersystem, kein vollständiger Identitätsanbieter, keine verschlüsselte Datenbank. Daten liegen lokal im Serverordner `.azizi-data/state.json` mit restriktiven Dateirechten. Sichere diesen Ordner regelmäßig; Zugriff auf den Host ist Zugriff auf die Daten. Eine Instanz pro Datenverzeichnis betreiben. Der Webserver liefert nur die explizit freigegebenen Frontend-Dateien aus.
 
-Eine Synchronisation erfolgt auf Knopfdruck, nicht automatisch im Browserhintergrund. Die API arbeitet mit Revisionsnummern: bei divergierenden Änderungen wird nichts überschrieben. Exportiere die lokale Version, bevor du die Serverversion übernimmst; Konflikte müssen derzeit manuell aufgelöst werden. Ein n8n-Workflow kann dieselbe private API verwenden; er ist nicht notwendig, und es werden keine externen Dienste automatisch eingerichtet.
+Eine Synchronisation erfolgt auf Knopfdruck. Änderungen an unterschiedlichen Datensätzen sowie kompatible Quest-Abschlüsse werden per Drei-Wege-Abgleich zusammengeführt. Bei echten Konflikten bleiben beide Versionen unverändert; die Einstellungsseite bietet Export beider Versionen sowie eine bewusste Auswahl. Schulden und Zahlungen werden als zusammengehörige Einheit behandelt. Ein n8n-Workflow kann dieselbe private API verwenden; er ist nicht notwendig, und es werden keine externen Dienste automatisch eingerichtet.
 
 ## Apple
 
@@ -49,15 +49,28 @@ Siehe [APPLE_SETUP.md](APPLE_SETUP.md) für die konkrete Kurzbefehle-Anleitung, 
 
 ## Datenmodell und Berechnungen
 
-- XP werden ausschließlich für abgeschlossene Quest-Perioden sowie importierte/erfasste Monats-XP vergeben; die Startlevel-Einstellung bestimmt die erste XP-Schwelle. Erledigung rückgängig machen entfernt deren XP. Tägliche und wöchentliche Quests werden nach lokaler Datum-/Wochenperiode neu verfügbar.
+- XP werden bei Abschluss eingefroren; spätere Änderung des XP-Werts verändert frühere Abschlüsse nicht. Archivieren erhält die Historie. XP werden ausschließlich für abgeschlossene Quest-Perioden sowie importierte/erfasste Monats-XP vergeben; die Startlevel-Einstellung bestimmt die erste XP-Schwelle. Erledigung rückgängig machen entfernt deren XP. Tägliche und wöchentliche Quests werden nach lokaler Datum-/Wochenperiode neu verfügbar.
 - Offene Aufgaben ohne Termin sind in der Fokusliste sichtbar. Überfällige Aufgaben bleiben sichtbar.
 - Geld wird in Cent gespeichert. Monatliche Fixkosten rechnen jährliche und wöchentliche Beträge um. Transaktionen sind tatsächliche Einnahmen/Ausgaben; Fixkosten sind separate Planung, kein automatisches Buchen.
 - Zahlungen reduzieren Restschulden um den Tilgungsanteil; importierte Historie bleibt rein historisch. Zinswerte sind Schätzungen, keine Bankabrechnungen.
 - Portfolio-Preise und Mengen werden manuell erfasst, keine Marktdaten-API.
-- Der Kalenderexport erzeugt Ganztagsereignisse mit stabilen IDs. Er ist ein Export und kein automatisches Kalenderabonnement.
+- Der Kalenderexport erzeugt nur explizit markierte, einmalige offene Quest-Ganztagsereignisse mit stabilen IDs. Er ist ein Export und kein automatisches Kalenderabonnement.
 
 ## Sicherheit und Tests
 
 `npm test` startet Unit- und API-Tests. Der Server erwartet zwei getrennte Schlüssel, validiert die Struktur, begrenzt die Eingabegrößen, nutzt atomare Dateiersetzung und sperrt nicht explizit öffentliche Dateien. Die Browser-App escaped Benutzereingaben vor HTML-Rendering. Lokal gespeicherte Daten sind nicht verschlüsselt. Verwende ein geschütztes Benutzerkonto und regelmäßige Backups.
 
 Version 2 ist ein funktionsfähiger Kandidat für die persönliche Nutzung. Vor Produktivbetrieb Apple-Workflows auf dem jeweiligen iOS/macOS-Gerät ausprobieren und Backups testen.
+
+### Wartung, Sicherheit und Recovery (2.1)
+
+- Verwende den eingebauten Whitelist-Server auch offline. **Niemals** einen beliebigen statischen Server im Projektordner starten, da er sonst private .env- und Datendateien ausliefern könnte.
+- Der Browser speichert State und Sync-Basis gemeinsam in einer atomaren LocalStorage-Hülle. Bei Schreibfehlern wird keine Änderung übernommen. Ein geänderter anderer Tab muss neu geladen werden. Gleichzeitige Storage-Schreibvorgänge im selben kurzen Zeitfenster können browserbedingt dennoch konkurrieren; nur einen schreibenden Tab verwenden.
+- Serverdaten werden atomar geschrieben, der vorherige Stand bleibt in `.azizi-data/state.previous.json`. Bei beschädigten Daten stoppt die API statt still zurückzusetzen. Server beenden, defekte Datei separat sichern, Inhalt der letzten gültigen Sicherung prüfen, dann wiederherstellen. Der Lock verhindert parallele Serverinstanzen im selben Datenordner. Nach einem Crash Lock nur entfernen, wenn wirklich kein Server mehr läuft.
+- Standard-Serverzeitzone ist Europe/Berlin; mit AZIZI_TIMEZONE konfigurierbar. Bei Reisen sollte die Zeitzone mit der Apple-Automation übereinstimmen.
+- Ein voriger Abschluss kann bewusst rückgängig gemacht werden; Apple importiert denselben alten Schlüssel dann nicht erneut. Für die laufende Gewohnheit gilt die nächste Periode wie üblich.
+- Der XP-Wert alter, bereits abgeschlossener Quests wird beim ersten Upgrade aus ihrem letzten gespeicherten Wert rekonstruiert. Historische Ursprungswerte können nicht rückwirkend wiederhergestellt werden.
+
+### Browser-Abnahme
+
+Auf einem Entwicklungsrechner: `npm install --no-save playwright`, `npx playwright install chromium`, anschließend `npm run test:browser`. Der optionale Smoke-Test prüft die tatsächliche Weboberfläche inklusive Erfassung, XP, Schuldzahlungen, Persistenz, Sync und Breiten 320/390/1440 px. Er ist nicht Teil von `npm test`, das ohne externe Abhängigkeiten läuft. Vor Freigabe auf iPhone zusätzlich Safari, Home-Bildschirm/Offline, Berechtigungsdialoge und Apple-Kurzbefehle testen. Kein automatischer Vollabgleich von Notizen und Kalender; Änderungen/Löschungen auf Apple bleiben bewusst manuell, sofern keine entsprechende Nutzerautomation eingerichtet wurde.

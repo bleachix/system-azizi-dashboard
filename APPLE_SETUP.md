@@ -6,14 +6,14 @@ Voraussetzung: privater, via HTTPS erreichbarer System-Azizi-Server (siehe READM
 
 1. Erstelle einen Kurzbefehl **System Azizi Sync**.
 2. Füge **URL** mit `https://DEIN-PRIVATER-HOST/api/apple/plan` hinzu und dann **Inhalte von URL abrufen** (GET). In den Headern: `Authorization` = `Bearer DEIN-APPLE-SCHLUESSEL`. Speichere das Ergebnis als Variable **Plan**.
-3. Verwende **Wert aus Wörterbuch abrufen** für `reminders` aus Plan. Füge **Mit jedem wiederholen** hinzu.
+3. **Wichtig vor der Plan-Schleife:** Suche in der Liste System Azizi alle erledigten Erinnerungen, auch solche aus vergangenen Tagen. Extrahiere den Schlüssel aus dem Marker `System Azizi [ID:PERIODE]` (z. B. Regex `System Azizi \[([A-Za-z0-9_-]+:(?:once|[0-9]{4}-[0-9]{2}-[0-9]{2}))\]`), füge jeden Treffer zu CompletedKeys hinzu. Damit werden verspätet erledigte Daily-/Weekly-Quests nicht verloren. Optional übermittle die tatsächlichen Abschlussdaten als `completions: [{key, date}]` mit ISO-Datum. Danach: Verwende **Wert aus Wörterbuch abrufen** für `reminders` aus Plan. Füge **Mit jedem wiederholen** hinzu.
 4. Je Element: Hole `id`, `title`, `due`, `notes` aus dem Wörterbuch. Suche Erinnerungen in der Liste System Azizi, deren Notizen den Marker `System Azizi [ID]` enthalten (ID durch den tatsächlichen Wert ersetzen). Schließe auch erledigte Erinnerungen ein.
 5. Wenn kein Treffer: Erstelle eine Erinnerung in der Liste System Azizi, Titel = title, Notiz = notes. Wenn due nicht leer ist, wandle das ISO-Datum YYYY-MM-DD mit der Datumsaktion in ein Datum um und setze die Fälligkeit. Leere Fälligkeit bedeutet kein Datum.
 6. Wenn ein Treffer bereits erledigt ist: füge dessen Plan-ID der Variable/Liste **CompletedKeys** hinzu. Sonst behalte den Eintrag bei. Veränderte Titel oder Termine kannst du bei Bedarf über die Bearbeitungsaktion aktualisieren.
 7. Nach der Schleife erzeuge ein Wörterbuch mit dem Schlüssel `completedKeys` und dem Array CompletedKeys (bei keinem Treffer ein leeres Array).
 8. **Inhalte von URL abrufen**, URL `https://DEIN-PRIVATER-HOST/api/apple/feedback`, POST, Header Authorization wie oben, JSON-Body des Wörterbuchs. Die Rückgabe `completed` ist die Zahl neu erkannter Abschlüsse.
 
-Das System vergibt XP idempotent. Daily-/Weekly-Quests erhalten je Periode einen neuen Marker. Ein nachträgliches Wiederöffnen in Apple ist bewusst nicht als automatisches Rückgängigmachen umgesetzt. Löschen und Bereinigen alter Apple-Einträge bleiben manuell.
+Das System vergibt XP idempotent. Daily-/Weekly-Quests erhalten je Periode einen neuen Marker. Ein nachträgliches Wiederöffnen in Apple ist bewusst nicht als automatisches Rückgängigmachen umgesetzt. Wird eine Quest im Dashboard rückgängig gemacht, ignoriert es denselben alten Apple-Schlüssel, bis die Quest im Dashboard wieder abgeschlossen oder eine neue Periode erreicht wird. Löschen und Bereinigen alter Apple-Einträge bleiben manuell.
 
 ## 2. Kalender
 
@@ -29,6 +29,7 @@ Erweitere den POST aus Schritt 1 um folgende optionalen Listen. Finde Termine/Er
 
 ```json
 {
+  "revision": 7,
   "completedKeys": ["QUEST-ID:once"],
   "calendar": [{"title":"Beispieltermin","date":"2026-12-17","detail":"Ganztägig"}],
   "reminders": [{"title":"Beispielaufgabe","date":"2026-12-17","completed":false}],
@@ -36,7 +37,7 @@ Erweitere den POST aus Schritt 1 um folgende optionalen Listen. Finde Termine/Er
 }
 ```
 
-Importierte Übersichten sind lesbar im Apple-Sync-Tab; sie werden nicht automatisch zu XP-Quests. Nicht mitgesendete Listen bleiben erhalten. Die API akzeptiert nur den eingeschränkten Apple-Schlüssel, nicht den Dashboard-Schlüssel. Persönliche Informationen werden nur bei ausdrücklich konfigurierter Übertragung auf deinen eigenen Server gesendet.
+Bei optionalen Übersichten muss revision exakt aus dem aktuellen GET-Plan stammen (7 ist nur ein Beispiel). Bei 409 Plan neu abrufen und Daten neu lesen. Abschlussfeedback ohne Übersichten ist additiv und benötigt keine Revision. Importierte Übersichten sind lesbar im Apple-Sync-Tab; sie werden nicht automatisch zu XP-Quests. Nicht mitgesendete Listen bleiben erhalten. Die API akzeptiert nur den eingeschränkten Apple-Schlüssel, nicht den Dashboard-Schlüssel. Persönliche Informationen werden nur bei ausdrücklich konfigurierter Übertragung auf deinen eigenen Server gesendet.
 
 ## 5. Regelmäßig ausführen
 
