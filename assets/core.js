@@ -146,3 +146,11 @@ export function validateAppleLists(data){
   }
  }
 }
+
+// A realistic plan uses the existing priority ordering, at most three steps,
+// and an explicit estimate fallback. Skipped large tasks remain in the queue.
+export function planDay(s,budget=60,date=day()){
+ const focus=focusTasks(s,date),limit=Math.max(0,Number(budget)||0);let remaining=limit;const selected=[];
+ for(const t of focus){const minutes=t.estimate||15;if(selected.length<3&&minutes<=remaining){selected.push({task:t,minutes,assumed:!t.estimate});remaining-=minutes}}
+ return {selected,remaining,minutes:limit-remaining,excluded:focus.length-selected.length}
+}

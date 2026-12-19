@@ -26,3 +26,13 @@ Drei Review-Runden: Produkt/Alltag und technische Mechanik wurden getrennt gepr�
 ## Bewusste Grenzen
 
 Manuelle Browser-Synchronisation, keine vorinstallierte signierte Apple-Kurzbefehlsdatei, kein universeller bidirektionaler Kalender-/Notizen-Abgleich. Ein serverseitiger Snapshot ist keine verschlüsselte Cloud-Datenbank. Browser-Tab-Konflikte werden erkannt, jedoch ist LocalStorage kein atomarer Compare-and-Swap über mehrere Prozesse; nur einen schreibenden Tab verwenden. Der Nutzer sollte die neue Version erst nach diesen Abnahmen endgültig produktiv einsetzen.
+
+# Qualitätsabnahme 2.2 – Backend und Alltag
+
+Ein zusätzlicher unabhängiger Produktreview priorisierte zuverlässige Geräteverfügbarkeit vor neuen Modulen. Implementiert wurden SQLite-Persistenz mit transaktionalen Revisionen und 50 historischen Ständen, Geräteanmeldung, optionaler automatischer Abgleich mit Konfliktpause, Tageskapazität und Verbindungsdiagnose. Die oben beschriebenen Grenzen aus 2.1 gelten insoweit fort, als sie nicht durch diese Änderungen ersetzt wurden.
+
+- 27/27 automatisierte Tests unter Node 24 bestanden, einschließlich Migration/Neustart, Sitzungsschutz, Tagesbudget und paralleler Änderungen während eines laufenden Abgleichs.
+- Die erneute Produktprüfung ergab keine neuen eindeutigen Release-Blocker im geprüften Code. Anschließend wurden Statusanzeige, Verifizierung der Cookie-Sitzung und Dokumentation nachgebessert.
+- Browser-Smoke-Test erneut gestartet, aber fehlendes Chromium-Binary verhindert die Ausführung. Docker ist in der Arbeitsumgebung nicht installiert.
+- Vor der Freigabe bleiben ein HTTPS-Deployment mit persistentem Speicher, Geräte-/Safari-Abnahme, Apple-Kurzbefehle auf echten Geräten sowie Backup- und Wiederherstellungstest am Zielsystem erforderlich.
+- SQLite ist eine Single-User-Lösung, keine Mehrmandantenplattform. Datenbank und Snapshots sind nicht automatisch verschlüsselt; externe Backups sind weiterhin notwendig. Automatischer Browserabgleich benötigt eine aktive/ sichtbare App und funktioniert nicht als dauerhaft laufender iOS-Hintergrunddienst.

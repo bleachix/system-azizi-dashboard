@@ -1,4 +1,4 @@
-const CACHE='azizi-shell-v2-2';
+const CACHE='azizi-shell-v2-3';
 const FILES=['./','./index.html','./assets/style.css','./assets/app.js','./assets/core.js','./assets/sync.js','./assets/icon.svg','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('azizi-shell-')&&k!==CACHE).map(k=>caches.delete(k))))));

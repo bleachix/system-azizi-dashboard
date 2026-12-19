@@ -4,7 +4,7 @@ Eine private, offline-fähige persönliche Webanwendung ohne externe JavaScript-
 
 ## Start
 
-Node.js 20 oder neuer. Kein npm install erforderlich.
+Node.js 24 oder neuer. Kein npm install erforderlich.
 
 ```bash
 npm test
@@ -37,11 +37,11 @@ PORT=8787
 node --env-file=.env server.mjs
 ```
 
-Öffne http://127.0.0.1:8787 und hinterlege den ersten Schlüssel in Einstellungen. Synchronisiere zunächst den Browser, der deine Daten enthält. Falls du die Daten schon in einem anderen Browser/Origin hast, exportiere/importiere sie zuerst. Auf weiteren Geräten den gleichen privaten Server aufrufen, Schlüssel hinterlegen und **Serverversion laden**. Die Kommunikation erfolgt über dieselbe Origin; keine offene CORS-Freigabe. Der Zugangsschlüssel wird in sessionStorage gespeichert. Der zweite Schlüssel darf nur Apple-Plan und Feedback abrufen bzw. senden.
+Öffne http://127.0.0.1:8787 und hinterlege den ersten Schlüssel in Einstellungen. Synchronisiere zunächst den Browser, der deine Daten enthält. Falls du die Daten schon in einem anderen Browser/Origin hast, exportiere/importiere sie zuerst. Auf weiteren Geräten den gleichen privaten Server aufrufen, Schlüssel hinterlegen und **Serverversion laden**. Die Kommunikation erfolgt über dieselbe Origin; keine offene CORS-Freigabe. Mit „Gerät verbinden“ wird auf localhost oder der konfigurierten HTTPS-Origin eine auf 30 Tage begrenzte HttpOnly-Sitzung eingerichtet. Wenn dies nicht möglich ist, bleibt der Schlüssel nur in sessionStorage. Der zweite Schlüssel darf nur Apple-Plan und Feedback abrufen bzw. senden.
 
-Für den Zugriff vom iPhone/iPad braucht der Server eine private, per HTTPS erreichbare Adresse (z. B. einen privaten VPN-Zugang mit HTTPS-Reverse-Proxy auf deinen bestehenden Host). Der Standard bindet nur an localhost. Nur bei entsprechend abgesichertem Setup die Bind-Adresse ändern. Niemals einen unverschlüsselten Internet-Port veröffentlichen. Das Backend ist ein Single-User-Dienst; kein Mehrbenutzersystem, kein vollständiger Identitätsanbieter, keine verschlüsselte Datenbank. Daten liegen lokal im Serverordner `.azizi-data/state.json` mit restriktiven Dateirechten. Sichere diesen Ordner regelmäßig; Zugriff auf den Host ist Zugriff auf die Daten. Eine Instanz pro Datenverzeichnis betreiben. Der Webserver liefert nur die explizit freigegebenen Frontend-Dateien aus.
+Für den Zugriff vom iPhone/iPad braucht der Server eine private, per HTTPS erreichbare Adresse (z. B. einen privaten VPN-Zugang mit HTTPS-Reverse-Proxy auf deinen bestehenden Host). Der Standard bindet nur an localhost. Nur bei entsprechend abgesichertem Setup die Bind-Adresse ändern. Niemals einen unverschlüsselten Internet-Port veröffentlichen. Das Backend ist ein Single-User-Dienst; kein Mehrbenutzersystem, kein vollständiger Identitätsanbieter, keine verschlüsselte Datenbank. Daten liegen lokal in `.azizi-data/azizi.sqlite` mit restriktiven Dateirechten (SQLite WAL). Version 2.2 übernimmt vorhandene `state.json` und optional `state.previous.json` einmalig, ohne diese Dateien zu verändern. Sichere diesen Ordner regelmäßig; Zugriff auf den Host ist Zugriff auf die Daten. Eine Instanz pro Datenverzeichnis betreiben. Der Webserver liefert nur die explizit freigegebenen Frontend-Dateien aus.
 
-Eine Synchronisation erfolgt auf Knopfdruck. Änderungen an unterschiedlichen Datensätzen sowie kompatible Quest-Abschlüsse werden per Drei-Wege-Abgleich zusammengeführt. Bei echten Konflikten bleiben beide Versionen unverändert; die Einstellungsseite bietet Export beider Versionen sowie eine bewusste Auswahl. Schulden und Zahlungen werden als zusammengehörige Einheit behandelt. Ein n8n-Workflow kann dieselbe private API verwenden; er ist nicht notwendig, und es werden keine externen Dienste automatisch eingerichtet.
+Eine Synchronisation erfolgt auf Knopfdruck oder optional automatisch nach Änderungen, beim Wiederverbinden und in regelmäßigen Abständen bei sichtbarer Browserseite. Auto-Sync ist zunächst aus; aktivieren unter Einstellungen. Bei echtem Konflikt stoppt der automatische Abgleich. Eingaben bleiben während Hintergrund-Sync möglich. Änderungen an unterschiedlichen Datensätzen sowie kompatible Quest-Abschlüsse werden per Drei-Wege-Abgleich zusammengeführt. Bei echten Konflikten bleiben beide Versionen unverändert; die Einstellungsseite bietet Export beider Versionen sowie eine bewusste Auswahl. Schulden und Zahlungen werden als zusammengehörige Einheit behandelt. Ein n8n-Workflow kann dieselbe private API verwenden; er ist nicht notwendig, und es werden keine externen Dienste automatisch eingerichtet.
 
 ## Apple
 
@@ -66,7 +66,7 @@ Version 2 ist ein funktionsfähiger Kandidat für die persönliche Nutzung. Vor 
 
 - Verwende den eingebauten Whitelist-Server auch offline. **Niemals** einen beliebigen statischen Server im Projektordner starten, da er sonst private .env- und Datendateien ausliefern könnte.
 - Der Browser speichert State und Sync-Basis gemeinsam in einer atomaren LocalStorage-Hülle. Bei Schreibfehlern wird keine Änderung übernommen. Ein geänderter anderer Tab muss neu geladen werden. Gleichzeitige Storage-Schreibvorgänge im selben kurzen Zeitfenster können browserbedingt dennoch konkurrieren; nur einen schreibenden Tab verwenden.
-- Serverdaten werden atomar geschrieben, der vorherige Stand bleibt in `.azizi-data/state.previous.json`. Bei beschädigten Daten stoppt die API statt still zurückzusetzen. Server beenden, defekte Datei separat sichern, Inhalt der letzten gültigen Sicherung prüfen, dann wiederherstellen. Der Lock verhindert parallele Serverinstanzen im selben Datenordner. Nach einem Crash Lock nur entfernen, wenn wirklich kein Server mehr läuft.
+- Serverdaten werden transaktional in SQLite mit WAL und bis zu 50 Versionen gespeichert. Die History unter Einstellungen kann ältere Revisionen exportieren; ein Import und Sync erzeugt eine neue Revision statt die Historie zu überschreiben. Bei beschädigten Daten stoppt die API statt still zurückzusetzen. Sichere regelmäßig den gesamten Datenordner bei gestopptem Server. Eine Instanz pro Datenverzeichnis ist empfohlen; SQLite-Revisionsprüfungen schützen zusätzlich vor konkurrierenden Server-Schreibvorgängen. Nach einem Crash ist keine manuelle Lock-Datei-Entfernung in 2.2 nötig.
 - Standard-Serverzeitzone ist Europe/Berlin; mit AZIZI_TIMEZONE konfigurierbar. Bei Reisen sollte die Zeitzone mit der Apple-Automation übereinstimmen.
 - Ein voriger Abschluss kann bewusst rückgängig gemacht werden; Apple importiert denselben alten Schlüssel dann nicht erneut. Für die laufende Gewohnheit gilt die nächste Periode wie üblich.
 - Der XP-Wert alter, bereits abgeschlossener Quests wird beim ersten Upgrade aus ihrem letzten gespeicherten Wert rekonstruiert. Historische Ursprungswerte können nicht rückwirkend wiederhergestellt werden.
@@ -74,3 +74,12 @@ Version 2 ist ein funktionsfähiger Kandidat für die persönliche Nutzung. Vor 
 ### Browser-Abnahme
 
 Auf einem Entwicklungsrechner: `npm install --no-save playwright`, `npx playwright install chromium`, anschließend `npm run test:browser`. Der optionale Smoke-Test prüft die tatsächliche Weboberfläche inklusive Erfassung, XP, Schuldzahlungen, Persistenz, Sync und Breiten 320/390/1440 px. Er ist nicht Teil von `npm test`, das ohne externe Abhängigkeiten läuft. Vor Freigabe auf iPhone zusätzlich Safari, Home-Bildschirm/Offline, Berechtigungsdialoge und Apple-Kurzbefehle testen. Kein automatischer Vollabgleich von Notizen und Kalender; Änderungen/Löschungen auf Apple bleiben bewusst manuell, sofern keine entsprechende Nutzerautomation eingerichtet wurde.
+
+## Version 2.2: Everywhere
+
+- Tages-Cockpit: 15/30/60/120 Minuten wählen, passende Aufgaben kommen aus dem priorisierten Fokus (bis zu drei; unbekannte Dauer = 15 Minuten, sichtbar ausgewiesen).
+- Einrichtung bei leerem Dashboard, Geräteverbindung und Verbindungsdiagnostik, letzter Apple-API-Kontakt.
+- Optionaler automatischer Abgleich: synchronisiert im geöffneten/aktiven Browser, **nicht** als garantierter Hintergrunddienst bei geschlossenem iPhone. Ein Offline-Edit bleibt lokal und wird nach Wiederverbindung abgeglichen. Die lokale Mehr-Tab-Grenze bleibt bestehen.
+- Geräteanmeldung: private 30-Tage-HttpOnly-Sitzung, SameSite=Strict, auf konfigurierter HTTPS-Origin zusätzlich Secure. Sitzung beenden unter Einstellungen; Token-Rotation beendet ältere Sitzungen serverseitig. Auf ungeschütztem LAN-HTTP ist keine persistente Anmeldung vorgesehen.
+- Revisionshistorie: bis zu 50 vollständige Snapshots, Quellen und Zeitpunkte; keine verschlüsselte Cloud-Datenbank. Ein externer Backup-Plan ist weiterhin nötig.
+- **Deployment:** siehe [DEPLOYMENT.md](DEPLOYMENT.md). Die Containerdateien sind bereit, aber nicht auf einem Nutzerhost installiert oder live geprüft.

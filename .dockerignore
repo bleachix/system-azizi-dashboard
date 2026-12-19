@@ -1,0 +1,5 @@
+.env
+.azizi-data
+.git
+node_modules
+tests
