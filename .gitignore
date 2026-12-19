@@ -1,0 +1,5 @@
+.env
+.azizi-data/
+node_modules/
+.DS_Store
+*.log
