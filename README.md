@@ -91,3 +91,7 @@ Auf einem Entwicklungsrechner: `npm install --no-save playwright`, `npx playwrig
 - Kategorien sind frei benennbar und die vorhandenen Namen werden im Eingabefeld vorgeschlagen. Die Kategorieübersicht summiert Fix- und variable Kosten. Für jährliche/wöchentliche Ausgaben wird ein Monatsdurchschnitt berechnet; Einmalkosten gehören zu den variablen Monatskosten.
 - Der geplante Restbetrag ist Einkommen minus Fixkosten minus variable Kosten. Tatsächliche Transaktionen, Schuldzahlungen und alte Monatsübersichten bleiben separat erhalten. Kreditraten/Sparbeträge bei Bedarf bewusst im Budget eintragen. Das Gehalt wird pro Monat eingegeben, nicht automatisch auf Folgemonate übertragen.
 - Upgrade: Vor dem Upgrade eine JSON-Sicherung exportieren, alle alten Browser-Tabs schließen, Server stoppen, im bestehenden Projektordner `git pull --ff-only origin system-azizi-v2` ausführen und mit `node --env-file=.env server.mjs` neu starten. Browser auf allen Geräten neu laden. Alte Clients werden für Schreibzugriffe abgewiesen, damit die neuen Budgetdaten nicht versehentlich verloren gehen. `.env` und SQLite bleiben unverändert.
+
+### Version 2.3.1 – Erscheinungsbild
+
+Unter **Einstellungen → Erscheinungsbild** zwischen Dunkel/Mint, Zartrosa, Dunkel/Rosé, Lavendel und Sand/Hell wählen. Das gewählte Design färbt das gesamte Dashboard einschließlich Navigation, Finanzansicht, Dialogen und Statusfarben. Es wird lokal im Browser gespeichert, unabhängig von den synchronisierten Finanz- und Aufgabendaten. Auf anderen Geräten kann ein eigenes Design ausgewählt werden.

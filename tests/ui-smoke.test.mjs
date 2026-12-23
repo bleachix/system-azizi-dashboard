@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 test('UI startup, capture, completion, persistence, filter and render escaping',async()=>{
  const nodes=new Map(),docEvents={},winEvents={},storage=new Map();
  function node(id){if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',open:false,hidden:false,addEventListener(k,v){this[k]=v},scrollIntoView(){},focus(){},showModal(){this.open=true},close(){this.open=false}});return nodes.get(id)}
- globalThis.document={querySelector:node,addEventListener:(k,v)=>docEvents[k]=v};
+ storage.set('azizi.theme','rose');
+ const attrs={};
+ globalThis.document={documentElement:{setAttribute:(k,v)=>attrs[k]=v},querySelector:node,addEventListener:(k,v)=>docEvents[k]=v};
  globalThis.window={addEventListener:(k,v)=>winEvents[k]=v};
  globalThis.location={hash:'#home',protocol:'http:'};
  globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
@@ -13,6 +15,7 @@ test('UI startup, capture, completion, persistence, filter and render escaping',
  try{
   await import('../assets/app.js');
   assert.match(node('#view').innerHTML,/Schnell erfassen/);
+  assert.equal(attrs['data-theme'],'rose');
   docEvents.submit({preventDefault(){},target:{id:'quickCapture',elements:{title:{value:'Test <script>'}}}});
   assert.match(node('#view').innerHTML,/Test &lt;script&gt;/);
   const state=()=>JSON.parse(storage.get('systemAzizi.envelope')).state;
@@ -40,5 +43,12 @@ test('UI startup, capture, completion, persistence, filter and render escaping',
   assert.equal(state().expenses[0].amountAfter,60000);
   assert.match(node('#view').innerHTML,/1.200,00/);
   assert.match(node('#view').innerHTML,/Wohnen &lt;privat&gt;/);
+  globalThis.location.hash='#settings';winEvents.hashchange();
+  assert.match(node('#view').innerHTML,/Zartrosa/);
+  const oldEnvelope=storage.get('systemAzizi.envelope');
+  click('theme','lavender');assert.equal(attrs['data-theme'],'lavender');assert.equal(storage.get('azizi.theme'),'lavender');
+  click('theme','rose');assert.equal(attrs['data-theme'],'rose');assert.equal(storage.get('azizi.theme'),'rose');
+  click('theme','unknown');assert.equal(attrs['data-theme'],'rose');
+  assert.equal(storage.get('systemAzizi.envelope'),oldEnvelope);
  }finally{globalThis.setInterval=realInterval;for(const k of ['document','window','location','localStorage','sessionStorage'])delete globalThis[k]}
 });

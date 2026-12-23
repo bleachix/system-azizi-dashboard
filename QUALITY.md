@@ -40,3 +40,7 @@ Ein zusätzlicher unabhängiger Produktreview priorisierte zuverlässige Geräte
 ## Finanzcockpit 2.3
 
 30/30 automatisierte Tests bestanden. Neue Prüfungen: Stichtag, Monatsgrenzen, Änderungen/Entfall von Fixkosten, Kategorien, Altformatmigration, negative Restbeträge, Synchronisation und delegierte UI-Eingaben. Reale Browser-/Apple-Geräte-Abnahme bleibt separat erforderlich.
+
+### Erscheinungsbild 2.3.1
+
+31/31 automatisierte Tests bestanden. Die UI-Simulation prüft gespeichertes Design, Wechsel und unveränderte Geschäftsdaten; der Farbtest prüft zentrale Text-/Hintergrundpaare aller fünf Paletten auf mindestens 4,5:1 Kontrast. Reale Browser-/Safari-Abnahme weiterhin ausstehend.
