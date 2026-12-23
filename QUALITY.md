@@ -36,3 +36,7 @@ Ein zusätzlicher unabhängiger Produktreview priorisierte zuverlässige Geräte
 - Browser-Smoke-Test erneut gestartet, aber fehlendes Chromium-Binary verhindert die Ausführung. Docker ist in der Arbeitsumgebung nicht installiert.
 - Vor der Freigabe bleiben ein HTTPS-Deployment mit persistentem Speicher, Geräte-/Safari-Abnahme, Apple-Kurzbefehle auf echten Geräten sowie Backup- und Wiederherstellungstest am Zielsystem erforderlich.
 - SQLite ist eine Single-User-Lösung, keine Mehrmandantenplattform. Datenbank und Snapshots sind nicht automatisch verschlüsselt; externe Backups sind weiterhin notwendig. Automatischer Browserabgleich benötigt eine aktive/ sichtbare App und funktioniert nicht als dauerhaft laufender iOS-Hintergrunddienst.
+
+## Finanzcockpit 2.3
+
+30/30 automatisierte Tests bestanden. Neue Prüfungen: Stichtag, Monatsgrenzen, Änderungen/Entfall von Fixkosten, Kategorien, Altformatmigration, negative Restbeträge, Synchronisation und delegierte UI-Eingaben. Reale Browser-/Apple-Geräte-Abnahme bleibt separat erforderlich.

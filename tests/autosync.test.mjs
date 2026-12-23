@@ -11,7 +11,7 @@ test('automatic sync preserves edits made while a server write is pending',async
  globalThis.setTimeout=fn=>{scheduled=fn;return 1};globalThis.clearTimeout=()=>{scheduled=null};globalThis.setInterval=()=>0;
  const reply=value=>({ok:true,json:async()=>structuredClone(value)});
  globalThis.fetch=async(url,opts)=>{
-  if(url.endsWith('/health'))return reply({service:'system-azizi-private'});
+  if(url.endsWith('/health'))return reply({service:'system-azizi-private',version:4});
   if(url.endsWith('/state')&&opts.method==='PUT'){const incoming=JSON.parse(opts.body);await new Promise(r=>release=r);remote={revision:remote.revision+1,state:incoming.state,instanceId:'test-server'};return reply({revision:remote.revision})}
   if(url.endsWith('/state'))return reply(remote);throw Error('Unexpected request '+url);
  };

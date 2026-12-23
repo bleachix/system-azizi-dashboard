@@ -23,5 +23,22 @@ test('UI startup, capture, completion, persistence, filter and render escaping',
   docEvents.click({target:{closest:()=>({dataset:{action:'filter',id:'done'}})}});
   assert.match(node('#view').innerHTML,/quest done/);
   assert.match(node('#view').innerHTML,/Test &lt;script&gt;/);
+  globalThis.location.hash='#finance';winEvents.hashchange();
+  assert.match(node('#view').innerHTML,/Gehalt &amp; weitere Einnahmen/);
+  docEvents.submit({preventDefault(){},target:{id:'budgetMonthForm',elements:{month:{value:'2027-01'}}}});
+  const click=(action,id='')=>docEvents.click({target:{closest:()=>({dataset:{action,id}})}});
+  click('new-budget-income');
+  node('#modalForm').elements={title:{value:'Gehalt'},month:{value:'2027-01'},kind:{value:'income'},category:{value:'Mein Gehalt'},amount:{value:'2000'}};
+  node('#modalForm').submit({preventDefault(){}});
+  click('new-expense');
+  node('#modalForm').elements={title:{value:'Miete'},category:{value:'Wohnen <privat>'},amount:{value:'500'},amountAfter:{value:'600'},frequency:{value:'monthly'},active:{checked:true}};
+  node('#modalForm').submit({preventDefault(){}});
+  click('new-budget-variable');
+  node('#modalForm').elements={title:{value:'Essen'},month:{value:'2027-01'},kind:{value:'variable'},category:{value:'Wohnen <privat>'},amount:{value:'200'}};
+  node('#modalForm').submit({preventDefault(){}});
+  assert.equal(state().budgetItems.length,2);
+  assert.equal(state().expenses[0].amountAfter,60000);
+  assert.match(node('#view').innerHTML,/1.200,00/);
+  assert.match(node('#view').innerHTML,/Wohnen &lt;privat&gt;/);
  }finally{globalThis.setInterval=realInterval;for(const k of ['document','window','location','localStorage','sessionStorage'])delete globalThis[k]}
 });

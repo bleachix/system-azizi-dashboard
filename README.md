@@ -83,3 +83,11 @@ Auf einem Entwicklungsrechner: `npm install --no-save playwright`, `npx playwrig
 - Geräteanmeldung: private 30-Tage-HttpOnly-Sitzung, SameSite=Strict, auf konfigurierter HTTPS-Origin zusätzlich Secure. Sitzung beenden unter Einstellungen; Token-Rotation beendet ältere Sitzungen serverseitig. Auf ungeschütztem LAN-HTTP ist keine persistente Anmeldung vorgesehen.
 - Revisionshistorie: bis zu 50 vollständige Snapshots, Quellen und Zeitpunkte; keine verschlüsselte Cloud-Datenbank. Ein externer Backup-Plan ist weiterhin nötig.
 - **Deployment:** siehe [DEPLOYMENT.md](DEPLOYMENT.md). Die Containerdateien sind bereit, aber nicht auf einem Nutzerhost installiert oder live geprüft.
+
+## Version 2.3 – Finanzcockpit
+
+- Unter **Finanzen** den gewünschten Budgetmonat auswählen. Netto-Gehalt und weitere Einnahmen sowie variable Kosten je Monat erfassen.
+- Wiederkehrende Fixkosten haben zwei Beträge: **bis 31.12.2026** und **ab 01.01.2027**. Ein leerer zweiter Betrag übernimmt den ersten; 0 bedeutet, dass die Ausgabe in der jeweiligen Periode entfällt. Alte Fixkosten bleiben erhalten und gelten unverändert in beiden Perioden. Es handelt sich um zwei wiederverwendbare Szenarien, nicht um historische Monatssnapshots.
+- Kategorien sind frei benennbar und die vorhandenen Namen werden im Eingabefeld vorgeschlagen. Die Kategorieübersicht summiert Fix- und variable Kosten. Für jährliche/wöchentliche Ausgaben wird ein Monatsdurchschnitt berechnet; Einmalkosten gehören zu den variablen Monatskosten.
+- Der geplante Restbetrag ist Einkommen minus Fixkosten minus variable Kosten. Tatsächliche Transaktionen, Schuldzahlungen und alte Monatsübersichten bleiben separat erhalten. Kreditraten/Sparbeträge bei Bedarf bewusst im Budget eintragen. Das Gehalt wird pro Monat eingegeben, nicht automatisch auf Folgemonate übertragen.
+- Upgrade: Vor dem Upgrade eine JSON-Sicherung exportieren, alle alten Browser-Tabs schließen, Server stoppen, im bestehenden Projektordner `git pull --ff-only origin system-azizi-v2` ausführen und mit `node --env-file=.env server.mjs` neu starten. Browser auf allen Geräten neu laden. Alte Clients werden für Schreibzugriffe abgewiesen, damit die neuen Budgetdaten nicht versehentlich verloren gehen. `.env` und SQLite bleiben unverändert.

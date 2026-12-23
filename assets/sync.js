@@ -29,7 +29,7 @@ export function mergeStates(base,local,remote){
  function collection(k){const bm=new Map(b[k].map(x=>[x.id,x])),lm=new Map(l[k].map(x=>[x.id,x])),rm=new Map(r[k].map(x=>[x.id,x]));return [...new Set([...lm.keys(),...rm.keys(),...bm.keys()])].map(id=>record(k+'/'+(lm.get(id)?.title||rm.get(id)?.title||id),bm.get(id),lm.get(id),rm.get(id))).filter(Boolean)}
  const out={schema:b.schema,profile:record('Profil',b.profile,l.profile,r.profile)};
  const accounting=value('Schulden und Zahlungen',{debts:b.debts,payments:b.payments},{debts:l.debts,payments:l.payments},{debts:r.debts,payments:r.payments});Object.assign(out,accounting);
- for(const k of ['tasks','transactions','months','expenses','portfolio','goals','notes','achievements','lifeMap'])out[k]=collection(k);
+ for(const k of ['tasks','transactions','months','expenses','budgetItems','portfolio','goals','notes','achievements','lifeMap'])out[k]=collection(k);
  out.apple=value('Apple-Daten',b.apple,l.apple,r.apple);
  if(conflicts.length)return {conflicts,state:null};
  return {conflicts:[],state:validateState(normalize(out))}
