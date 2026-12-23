@@ -1,36 +1,42 @@
 import {AREAS,uid,day,weekStart,period,completed,isDue,emptyState,normalize,migrate,xpStats,financeStats,payoffMonths,recordPayment,toggle,applePlan,calendarICS,cents,eur,num,focusTasks,weekSummary,streak,validateState,planDay,monthlyBudget,validMonth} from './core.js';
 import {mergeStates} from './sync.js';
 const $=s=>document.querySelector(s), e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const accountId=document.querySelector('meta[name="azizi-account"]')?.getAttribute?.('content')||'';
+const accountMode=/^[a-f0-9-]{36}$/.test(accountId);
+let accountReady=!accountMode,accountEmail='',accountLocked=false;
+const themeKey=accountMode?'azizi.theme.'+accountId:'azizi.theme';
 const KEY='systemAzizi.v2', META=KEY+'.sync', LEGACY='lifeGameDashboard', ENVELOPE='systemAzizi.envelope';
 function safeMeta(m,s){try{if(!m||!Number.isSafeInteger(m.revision)||m.revision<0||!m.base)return {revision:null,dirty:true,base:null};const base=validateState(m.base);return {revision:m.revision,dirty:JSON.stringify(base)!==JSON.stringify(s),base,serverId:typeof m.serverId==='string'?m.serverId:null}}catch{return {revision:null,dirty:true,base:null}}}
 let state=emptyState(), meta={revision:null,dirty:true,base:null}, storageOK=true, active='home', filter='all', areaFilter='', search='', modalSave=null, token='', notice='', noticeError=false, syncing=false, expectedEnvelope=null, stale=false, damaged=false, conflictRemote=null;
 const THEMES=[['dark','Dunkel · Mint','#111622'],['rose','Zartrosa','#fbe5ed'],['rose-dark','Rosé · Dunkel','#281923'],['lavender','Lavendel','#eee7fa'],['sand','Sand · Hell','#f1e9db']];
 let theme='dark';
 function applyTheme(){document.documentElement?.setAttribute('data-theme',theme);document.querySelector('meta[name="theme-color"]')?.setAttribute?.('content',THEMES.find(t=>t[0]===theme)[2])}
-try{const saved=localStorage.getItem('azizi.theme');if(THEMES.some(t=>t[0]===saved))theme=saved}catch{}
+try{const saved=localStorage.getItem(themeKey);if(THEMES.some(t=>t[0]===saved))theme=saved}catch{}
 applyTheme();
 let budgetMonth=day().slice(0,7);
 let autoSync=false, sessionConnected=false, syncMode='', syncTimer=null, lastHealth=0, syncStatus='', diagnostics=null, revisions=[], timeBudget=60;
-try{autoSync=localStorage.getItem('azizi.autoSync')==='true';timeBudget=[15,30,60,120].includes(Number(localStorage.getItem('azizi.timeBudget')))?Number(localStorage.getItem('azizi.timeBudget')):60}catch{}
-try{
+try{autoSync=accountMode||localStorage.getItem('azizi.autoSync')==='true';timeBudget=[15,30,60,120].includes(Number(localStorage.getItem('azizi.timeBudget')))?Number(localStorage.getItem('azizi.timeBudget')):60}catch{}
+if(accountMode)autoSync=true;
+if(!accountMode)try{
  token=sessionStorage.getItem('azizi.token')||'';
  expectedEnvelope=localStorage.getItem(ENVELOPE);
  if(expectedEnvelope){const loaded=JSON.parse(expectedEnvelope);state=validateState(loaded.state);meta=safeMeta(loaded.meta,state)}
  else {const saved=localStorage.getItem(KEY);if(saved){state=validateState(normalize(JSON.parse(saved)));meta={revision:null,dirty:true,base:null}}else if(localStorage.getItem(LEGACY)){state=migrate(JSON.parse(localStorage.getItem(LEGACY)));notice='Alte Daten übernommen. Die ursprüngliche Sicherung bleibt gespeichert.'}commit(state,meta)}
 }catch(err){notice='Daten konnten nicht geladen werden: '+err.message+'. Die Originaldaten bleiben erhalten. Bitte exportiere die Rohsicherung und importiere eine gültige Datei.';noticeError=true;storageOK=false;damaged=true}
 function commit(next,nextMeta,{recover=false}={}){
+ if(accountMode){if(accountLocked)throw Error('Konto nicht mehr angemeldet.');state=next;meta=nextMeta;expectedEnvelope=JSON.stringify({state:next,meta:nextMeta});storageOK=true;damaged=false;updateStatus();return}
  if(damaged&&!recover)throw Error('Speicher beschädigt: Rohsicherung exportieren und gültige Sicherung importieren.');
  if(stale||localStorage.getItem(ENVELOPE)!==expectedEnvelope){stale=true;throw Error('Ein anderer Tab hat Daten geändert. Bitte neu laden; diese Version wird nicht überschrieben.')}
  const envelope=JSON.stringify({state:next,meta:nextMeta});
  try{localStorage.setItem(ENVELOPE,envelope)}catch(err){storageOK=false;throw Error('Speicher voll oder gesperrt. Änderung nicht übernommen. Bitte eine Sicherung exportieren.')}
  expectedEnvelope=envelope;state=next;meta=nextMeta;storageOK=true;damaged=false;updateStatus();
 }
-function updateStatus(){if($('#storageStatus'))$('#storageStatus').textContent=stale?'Anderer Tab geändert':!storageOK?'Speicherfehler':syncing?'Synchronisiere …':syncStatus||(meta.dirty?'Lokal gespeichert': 'Synchronisiert')}
+function updateStatus(){if($('#storageStatus'))$('#storageStatus').textContent=stale?'Anderer Tab geändert':!storageOK?'Speicherfehler':syncing?'Synchronisiere …':syncStatus||(meta.dirty?(accountMode?'Noch nicht auf Server gespeichert':'Lokal gespeichert'): 'Synchronisiert')}
 function msg(message,error=false){notice=message;noticeError=error;renderNotice();if(error&&$('#modal')?.open){const m=$('#modalError');if(m){m.textContent=message;m.hidden=false;m.scrollIntoView({block:'nearest'});m.focus()}}}
 function renderNotice(){$('#notice').innerHTML=notice?'<div class="notice '+(noticeError?'error':'')+'">'+e(notice)+'</div>':''}
-function change(fn){if(syncing&&syncMode!=='auto'){msg('Bitte warte, bis die Synchronisation abgeschlossen ist.',true);return false}try{const next=structuredClone(state);fn(next);commit(validateState(next),{...meta,dirty:true});syncStatus='';render();scheduleSync();return true}catch(err){msg(err.message,true);return false}}
-window.addEventListener('storage',ev=>{if(ev.key===ENVELOPE&&ev.newValue!==expectedEnvelope){stale=true;updateStatus();msg('Daten wurden in einem anderen Tab geändert. Vor weiteren Änderungen bitte neu laden.',true)}});
-const routes=[['home','◈','Übersicht'],['tasks','✓','Quests'],['goals','◎','Ziele'],['finance','€','Finanzen'],['journal','▤','Journal'],['apple','↔','Apple Sync'],['settings','⚙','Einstellungen']];
+function change(fn){if(accountMode&&!accountReady){msg('Bitte warte auf dein Konto.',true);return false}if(syncing&&syncMode!=='auto'){msg('Bitte warte, bis die Synchronisation abgeschlossen ist.',true);return false}try{const next=structuredClone(state);fn(next);commit(validateState(next),{...meta,dirty:true});syncStatus='';render();scheduleSync();return true}catch(err){msg(err.message,true);return false}}
+window.addEventListener('storage',ev=>{if(!accountMode&&ev.key===ENVELOPE&&ev.newValue!==expectedEnvelope){stale=true;updateStatus();msg('Daten wurden in einem anderen Tab geändert. Vor weiteren Änderungen bitte neu laden.',true)}});
+const routes=[['home','◈','Übersicht'],['tasks','✓','Quests'],['goals','◎','Ziele'],['finance','€','Finanzen'],['journal','▤','Journal'],['apple','↔','Apple Sync'],['settings','⚙','Einstellungen']].filter(x=>!accountMode||x[0]!=='apple');
 const btn=(label,action,id='',kind='secondary')=>'<button type="button" class="button '+kind+'" data-action="'+e(action)+'" data-id="'+e(id)+'">'+e(label)+'</button>';
 const stat=(label,value,sub='')=>'<div class="stat"><div class="stat-label">'+e(label)+'</div><div class="stat-value">'+e(value)+'</div>'+(sub?'<div class="sub">'+e(sub)+'</div>':'')+'</div>';
 const panel=(title,body,action='')=>'<section class="panel"><div class="section-title"><h2>'+e(title)+'</h2>'+action+'</div>'+body+'</section>';
@@ -84,13 +90,13 @@ function settings(){
  const connected=Boolean(token||sessionConnected);
  return panel('Erscheinungsbild','<div class="theme-options">'+THEMES.map(([id,label])=>'<button type="button" class="theme-option" data-action="theme" data-id="'+e(id)+'" aria-pressed="'+(theme===id)+'"><span class="theme-preview" data-palette="'+e(id)+'" aria-hidden="true"><i></i><i></i><i></i></span><span class="theme-name">'+e(label)+'</span><span class="theme-state">'+(theme===id?'✓ Aktiv':'Auswählen')+'</span></button>').join('')+'</div><p class="sub">Die Farbauswahl wird auf diesem Gerät gespeichert.</p>')+
  panel('Profil','<div class="setting-row"><div class="sub">Name</div><p>'+e(state.profile.name||'Nicht eingerichtet')+'</p>'+btn('Profil bearbeiten','edit-profile')+'</div>')+
- panel('Geräte & Synchronisation','<p class="muted">Verbinde dieses Gerät mit deinem privaten Backend. Auf GitHub Pages ist nur der lokale Modus verfügbar.</p><div class="actions">'+btn(connected?'Verbindung erneuern':'Gerät verbinden','set-token')+btn('Jetzt synchronisieren','sync')+btn('Verbindung prüfen','diagnose')+btn(autoSync?'Auto-Sync ausschalten':'Auto-Sync einschalten','toggle-autosync')+btn('Verbindung trennen','clear-token')+'</div><p class="sub">'+(connected?(sessionConnected?'Gerät angemeldet (bis zu 30 Tage)':'Schlüssel für diese Sitzung aktiv'):'Nicht verbunden')+' · Auto-Sync '+(autoSync?'an':'aus')+' · Revision '+e(meta.revision??'–')+' · '+(meta.dirty?'lokale Änderungen':'synchronisiert')+'</p>'+
+ (accountMode?panel('Mein Konto','<p>'+e(accountEmail)+'</p><p class="sub">Dein Konto speichert Änderungen automatisch auf dem Server. Warte vor dem Schließen auf „Synchronisiert“. Für eine App-Verknüpfung auf dem iPhone: Safari → Teilen → Zum Home-Bildschirm.</p><div class="actions">'+btn('Jetzt synchronisieren','sync')+btn('Verbindung prüfen','diagnose')+btn('Abmelden','account-logout')+'</div><div class="actions">'+btn('Serverversion laden','pull')+btn('Serverversion exportieren','download-remote')+(conflictRemote?btn('Lokale Version bewusst übernehmen','push-conflict','','danger'):'')+'</div>'): panel('Geräte & Synchronisation','<p class="muted">Verbinde dieses Gerät mit deinem privaten Backend. Auf GitHub Pages ist nur der lokale Modus verfügbar.</p><div class="actions">'+btn(connected?'Verbindung erneuern':'Gerät verbinden','set-token')+btn('Jetzt synchronisieren','sync')+btn('Verbindung prüfen','diagnose')+btn(autoSync?'Auto-Sync ausschalten':'Auto-Sync einschalten','toggle-autosync')+btn('Verbindung trennen','clear-token')+'</div><p class="sub">'+(connected?(sessionConnected?'Gerät angemeldet (bis zu 30 Tage)':'Schlüssel für diese Sitzung aktiv'):'Nicht verbunden')+' · Auto-Sync '+(autoSync?'an':'aus')+' · Revision '+e(meta.revision??'–')+' · '+(meta.dirty?'lokale Änderungen':'synchronisiert')+'</p>'+
  (diagnostics?'<div class="setting-row"><b>Backend erreichbar</b><p class="sub">Revision '+e(diagnostics.revision)+' · '+e(diagnostics.historyCount)+' gespeicherte Versionen · zuletzt gespeichert: '+e(diagnostics.savedAt?new Date(diagnostics.savedAt).toLocaleString('de-DE'):'noch nicht')+'</p><p class="sub">Letzter Apple-API-Kontakt: '+e(diagnostics.appleContact?new Date(diagnostics.appleContact).toLocaleString('de-DE'):'noch keiner')+' (Kontakt ist kein Nachweis eines vollständigen Apple-Abgleichs)</p></div>':'')+
- '<div class="actions">'+btn('Serverversion laden','pull')+btn('Serverversion exportieren','download-remote')+(conflictRemote?btn('Lokale Version bewusst übernehmen','push-conflict','','danger'):'')+'</div>')+
+ '<div class="actions">'+btn('Serverversion laden','pull')+btn('Serverversion exportieren','download-remote')+(conflictRemote?btn('Lokale Version bewusst übernehmen','push-conflict','','danger'):'')+'</div>')) +
  panel('Versionshistorie', '<p class="muted">Das Backend behält bis zu 50 gespeicherte Versionen. Lade frühere Versionen herunter und importiere sie bewusst, wenn du etwas wiederherstellen möchtest.</p>'+btn('Historie laden','history')+table(['Revision','Zeitpunkt','Quelle',''],revisions.map(r=>[e(r.revision),e(new Date(r.savedAt).toLocaleString('de-DE')),e(r.source),btn('Export','export-revision',r.revision)])))+
- panel('Datensicherung','<p class="muted">Exportiere regelmäßig eine Sicherung. Ein Import ersetzt die aktuellen Daten nach Bestätigung. Alte System-Azizi-JSON-Dateien werden migriert.</p><div class="actions">'+btn('JSON exportieren','export')+btn('Rohsicherung exportieren','export-raw')+btn('JSON importieren','import')+btn('Daten zurücksetzen','reset','','danger')+'</div>')
+ panel('Datensicherung','<p class="muted">Exportiere regelmäßig eine Sicherung. Ein Import ersetzt die aktuellen Daten nach Bestätigung. Alte System-Azizi-JSON-Dateien werden migriert.</p><div class="actions">'+btn('JSON exportieren','export')+(accountMode?'':btn('Rohsicherung exportieren','export-raw'))+btn('JSON importieren','import')+(accountMode?'':btn('Daten zurücksetzen','reset','','danger'))+'</div>')
 }
-function render(){const r=routes.find(x=>x[0]===active)||routes[0];$('#pageTitle').textContent=r[2];$('#todayLabel').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('#nav').innerHTML=routes.map(([k,i,l])=>'<a class="nav-link" href="#'+k+'" '+(active===k?'aria-current="page"':'')+'><span aria-hidden="true">'+i+'</span>'+l+'</a>').join('');$('#view').innerHTML=({home,tasks,goals,finance:finances,journal,apple,settings}[active]||home)();renderNotice();updateStatus()}
+function render(){if(accountMode&&!accountReady){$('#pageTitle').textContent='Mein Konto';$('#nav').innerHTML='';$('#view').innerHTML=panel(accountLocked?'Anmeldung erforderlich':'Konto wird geladen',accountLocked?'<a class="button primary" href="./?login=1">Neu anmelden</a>':'<p class="muted">Deine privaten Daten werden sicher vom Server geladen.</p>');renderNotice();return}const r=routes.find(x=>x[0]===active)||routes[0];$('#pageTitle').textContent=r[2];$('#todayLabel').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('#nav').innerHTML=routes.map(([k,i,l])=>'<a class="nav-link" href="#'+k+'" '+(active===k?'aria-current="page"':'')+'><span aria-hidden="true">'+i+'</span>'+l+'</a>').join('');$('#view').innerHTML=({home,tasks,goals,finance:finances,journal,apple,settings}[active]||home)();renderNotice();updateStatus()}
 function navigate(route){active=routes.some(x=>x[0]===route)?route:'home';render()}
 function download(filename,data,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function backup(){if(damaged){download('system-azizi-rohsicherung-'+day()+'.json',expectedEnvelope||localStorage.getItem(KEY)||localStorage.getItem(LEGACY)||'{}');return}download('system-azizi-'+day()+'.json',JSON.stringify(state,null,2))}
@@ -123,14 +129,15 @@ async function health(){
 }
 async function req(path,opts={}){
  await health();
- const res=await fetch('./api/'+path,{...opts,headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...opts.headers},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+ const res=await fetch('./api/'+path,{...opts,headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{}),...(accountMode?{'X-Azizi-Account':accountId}:{}),...opts.headers},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
  let j;try{j=await res.json()}catch{throw Error('Private API nicht erreichbar.')}if(!res.ok){const err=Error(j.error||'API-Fehler '+res.status);err.status=res.status;throw err}return j
 }
-function scheduleSync(delay=1200){
+function scheduleSync(delay=accountMode?100:1200){
+ if(accountMode&&!accountReady)return;
  if(!autoSync||!token&&!sessionConnected||conflictRemote||damaged||stale||globalThis.navigator?.onLine===false)return;
  clearTimeout(syncTimer);syncTimer=setTimeout(()=>{if(document.visibilityState==='hidden')return;if(syncing||$('#modal').open||document.activeElement?.matches?.('input,textarea,select')){scheduleSync(3000);return}sync('auto')},delay);
 }
-async function diagnose(silent=false){try{diagnostics=await req('status');sessionConnected=!token;syncStatus='';if(!silent){msg('Backend erreichbar.');render()}scheduleSync()}catch(err){if(!silent)msg(err.message,true)}}
+async function diagnose(silent=false){try{diagnostics=await req('status');if(accountMode)accountEmail=diagnostics.user?.email||'';sessionConnected=!token;syncStatus='';if(!silent){msg('Backend erreichbar.');render()}scheduleSync()}catch(err){if(accountMode&&err.status===401)lockAccount();else if(!silent)msg(err.message,true)}}
 async function connectDevice(){
  const entered=token;
  try{
@@ -149,7 +156,7 @@ async function sync(mode='sync'){
  try{
  const remote=await req('state');let next=state,revision=remote.revision,push=false,localAtPlan=state;
  if(mode==='export'){if(!remote.state)throw Error('Server enthält keine Daten.');download('system-azizi-server-'+day()+'.json',JSON.stringify(remote.state,null,2));msg('Serverversion exportiert.');return}
- if(stale||localStorage.getItem(ENVELOPE)!==expectedEnvelope)throw Error('Ein anderer Tab hat Daten geändert. Bitte zuerst neu laden.');
+ if(stale||!accountMode&&localStorage.getItem(ENVELOPE)!==expectedEnvelope)throw Error('Ein anderer Tab hat Daten geändert. Bitte zuerst neu laden.');
  if(background&&($('#modal').open||document.activeElement?.matches?.('input,textarea,select'))){scheduleSync(3000);return}
  const normal=background||mode==='sync';
  if(normal&&meta.base&&(meta.serverId&&remote.instanceId&&meta.serverId!==remote.instanceId||remote.revision<meta.revision||remote.state&&remote.revision===meta.revision&&JSON.stringify(validateState(remote.state))!==JSON.stringify(meta.base))){conflictRemote=remote;throw Error('Server wurde möglicherweise wiederhergestellt. Beide Versionen bleiben erhalten. Bitte unter Einstellungen prüfen.')}
@@ -165,17 +172,29 @@ async function sync(mode='sync'){
  if(background&&state!==localAtPlan){const result=mergeStates(localAtPlan,state,next);if(result.conflicts.length){conflictRemote={state:next,revision};throw Error('Lokale Änderungen während des Abgleichs: Bitte Konflikt prüfen.')}next=result.state}
  if(background&&($('#modal').open||document.activeElement?.matches?.('input,textarea,select'))){scheduleSync(3000);return}
  try{commit(next,{revision,dirty:JSON.stringify(next)!==JSON.stringify(serverBase),base:serverBase,serverId:remote.instanceId||null})}catch(err){throw Error((remoteWritten?'Server konnte bereits gespeichert haben; lokaler Abgleich fehlgeschlagen. ':'')+err.message)}
- conflictRemote=null;syncStatus=meta.dirty?'Lokal gespeichert · Sync ausstehend':'Synchronisiert';if(!background)msg('Synchronisierung erfolgreich.');render();
+ conflictRemote=null;syncStatus=meta.dirty?(accountMode?'Noch nicht auf Server gespeichert':'Lokal gespeichert · Sync ausstehend'):'Synchronisiert';if(!background)msg('Synchronisierung erfolgreich.');render();
  }catch(err){
+ if(err.status===401&&accountMode){lockAccount();return}
  if(err.status===401){sessionConnected=false;token='';try{sessionStorage.removeItem('azizi.token')}catch{}syncStatus='Anmeldung erforderlich';}
  else if(conflictRemote){syncStatus='Sync-Konflikt · Einstellungen';}
- else syncStatus='Lokal gespeichert · Sync ausstehend';
+ else syncStatus=(accountMode?'Noch nicht auf Server gespeichert':'Lokal gespeichert · Sync ausstehend');
  if(!background)msg(err.message,true);else if(conflictRemote){msg(err.message,true);render()}
  }finally{syncing=false;syncMode='';updateStatus();if(meta.dirty&&!conflictRemote&&background)scheduleSync(15000)}
 }
+function lockAccount(){accountLocked=true;accountReady=false;sessionConnected=false;clearTimeout(syncTimer);state=emptyState();meta={revision:null,dirty:false,base:null};expectedEnvelope=null;conflictRemote=null;diagnostics=null;revisions=[];if($('#modal').open)$('#modal').close();$('#modalFields').innerHTML='';notice='';render()}
+async function initAccount(){
+ try{const [remote,status]=await Promise.all([req('state'),req('status')]);if(status.user?.id!==accountId)throw Object.assign(Error('Konto gewechselt.'),{status:401});accountEmail=status.user.email;const next=remote.state?validateState(remote.state):emptyState();commit(next,{revision:remote.revision,dirty:false,base:structuredClone(next),serverId:remote.instanceId||null});accountReady=true;sessionConnected=true;render();scheduleSync()}
+ catch(err){lockAccount();msg('Konto konnte nicht geladen werden: '+err.message,true)}
+}
+async function logoutAccount(){
+ if(syncing){msg('Bitte warte auf die Synchronisation.',true);return}
+ if(meta.dirty){await sync();if(meta.dirty||accountLocked){msg('Änderungen noch nicht vollständig gespeichert. Bitte synchronisieren.',true);return}}
+ try{await req('session',{method:'DELETE'});lockAccount();location.replace('./?logout=1')}catch(err){msg(err.message,true)}
+}
 $('#modalForm').addEventListener('submit',ev=>{ev.preventDefault();try{if(modalSave?.()){$('#modal').close();scheduleSync()}}catch(err){msg(err.message,true)}});
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;try{
- if(a==='theme'){if(!THEMES.some(t=>t[0]===id))return;theme=id;try{localStorage.setItem('azizi.theme',theme)}catch{msg('Design gewählt, konnte aber nicht dauerhaft gespeichert werden.',true)}applyTheme();render();document.querySelector('[data-action="theme"][data-id="'+id+'"]')?.focus?.();return}if(a==='close-modal'){$('#modal').close();scheduleSync();return}if(a==='budget'){timeBudget=Number(id);try{localStorage.setItem('azizi.timeBudget',String(timeBudget))}catch{}render();return}if(a==='settings'){location.hash='settings';return}if(a==='go-tasks'){filter='all';search='';areaFilter='';location.hash='tasks';render();return}if(a==='filter'){filter=id;render();return}if(a==='toggle-task'){change(s=>toggle(s,id));return}if(a==='archive-task'||a==='restore-task'){if(change(s=>{s.tasks.find(t=>t.id===id).archived=a==='archive-task'}))$('#modal').close();return}if(a==='goal-task'){edit('task',null,{goalId:id,area:state.goals.find(g=>g.id===id)?.area||'Privat'});return}if(a==='new-review'){const w=weekSummary(state);edit('note',null,{kind:'review',title:'Wochenreview '+weekStart(),body:'Diese Woche: '+w.count+' abgeschlossene Quests · '+w.xp+' XP\n'+Object.entries(w.byArea).map(([a,n])=>a+': '+n).join('\n')+'\n\nErfolge:\n\nHerausforderungen:\n\nLektionen:\n\nFokus nächste Woche:\n'});return}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;if(accountMode&&!accountReady)return;try{
+ if(a==='account-logout'){logoutAccount();return}if(accountMode&&['set-token','clear-token','toggle-autosync','reset','export-raw','open-shortcut'].includes(a))return;
+ if(a==='theme'){if(!THEMES.some(t=>t[0]===id))return;theme=id;try{localStorage.setItem(themeKey,theme)}catch{msg('Design gewählt, konnte aber nicht dauerhaft gespeichert werden.',true)}applyTheme();render();document.querySelector('[data-action="theme"][data-id="'+id+'"]')?.focus?.();return}if(a==='close-modal'){$('#modal').close();scheduleSync();return}if(a==='budget'){timeBudget=Number(id);try{localStorage.setItem('azizi.timeBudget',String(timeBudget))}catch{}render();return}if(a==='settings'){location.hash='settings';return}if(a==='go-tasks'){filter='all';search='';areaFilter='';location.hash='tasks';render();return}if(a==='filter'){filter=id;render();return}if(a==='toggle-task'){change(s=>toggle(s,id));return}if(a==='archive-task'||a==='restore-task'){if(change(s=>{s.tasks.find(t=>t.id===id).archived=a==='archive-task'}))$('#modal').close();return}if(a==='goal-task'){edit('task',null,{goalId:id,area:state.goals.find(g=>g.id===id)?.area||'Privat'});return}if(a==='new-review'){const w=weekSummary(state);edit('note',null,{kind:'review',title:'Wochenreview '+weekStart(),body:'Diese Woche: '+w.count+' abgeschlossene Quests · '+w.xp+' XP\n'+Object.entries(w.byArea).map(([a,n])=>a+': '+n).join('\n')+'\n\nErfolge:\n\nHerausforderungen:\n\nLektionen:\n\nFokus nächste Woche:\n'});return}
  if(a==='new-payment'&&!state.debts.some(d=>d.status!=='paid')){msg('Lege zuerst eine offene Schuld an.',true);return}
  if(a==='new-budget-income'||a==='new-budget-variable'){edit('budgetItem',null,{month:budgetMonth,title:a==='new-budget-income'?'Gehalt':'',kind:a==='new-budget-income'?'income':'variable',category:a==='new-budget-income'?'Gehalt':''});return}
  if(a==='new-transaction'&&active==='finance'){edit('transaction',null,{date:budgetMonth===day().slice(0,7)?day():budgetMonth+'-01'});return}if(a.startsWith('new-')||a.startsWith('edit-')){edit(a.slice(a.indexOf('-')+1),id);return}
@@ -188,10 +207,17 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-action]'
  if(a==='toggle-autosync'){autoSync=!autoSync;try{localStorage.setItem('azizi.autoSync',String(autoSync))}catch{}if(!autoSync)clearTimeout(syncTimer);else scheduleSync();render();return}
  if(a==='diagnose'){diagnose();return}if(a==='history'){req('history').then(x=>{revisions=x.revisions;render()}).catch(err=>msg(err.message,true));return}if(a==='export-revision'){req('history/'+encodeURIComponent(id)).then(x=>download('system-azizi-revision-'+id+'.json',JSON.stringify(x.state,null,2))).catch(err=>msg(err.message,true));return}if(a==='sync'){sync();return}if(a==='pull'){sync('pull');return}if(a==='download-remote'){sync('export');return}if(a==='push-conflict'){sync('force');return}
  }catch(err){msg(err.message,true)}});
-$('#importFile').addEventListener('change',async ev=>{const file=ev.target.files[0];ev.target.value='';if(!file)return;if(syncing){msg('Bitte warte auf Sync.',true);return}try{if(file.size>5_000_000)throw Error('Datei ist zu groß (maximal 5 MB).');const old=expectedEnvelope;const raw=JSON.parse(await file.text());const imported=migrate(raw);if(syncing||old!==expectedEnvelope||stale)throw Error('Daten wurden inzwischen geändert. Import erneut starten.');if(!confirm('Gültige Sicherung übernehmen? Aktuelle Daten werden vorher exportiert.'))return;backup();commit(imported,{...meta,dirty:true},{recover:true});msg('Daten erfolgreich importiert.');render()}catch(err){msg('Import fehlgeschlagen: '+err.message,true)}});
+$('#importFile').addEventListener('change',async ev=>{if(accountMode&&!accountReady)return;const file=ev.target.files[0];ev.target.value='';if(!file)return;if(syncing){msg('Bitte warte auf Sync.',true);return}try{if(file.size>5_000_000)throw Error('Datei ist zu groß (maximal 5 MB).');const old=expectedEnvelope;const raw=JSON.parse(await file.text());const imported=migrate(raw);if(syncing||old!==expectedEnvelope||stale)throw Error('Daten wurden inzwischen geändert. Import erneut starten.');if(!confirm('Gültige Sicherung übernehmen? Aktuelle Daten werden vorher exportiert.'))return;backup();commit(imported,{...meta,dirty:true},{recover:true});msg('Daten erfolgreich importiert.');render();scheduleSync()}catch(err){msg('Import fehlgeschlagen: '+err.message,true)}});
 document.addEventListener('submit',ev=>{if(ev.target.id==='budgetMonthForm'){ev.preventDefault();const m=ev.target.elements.month.value;if(validMonth(m)){budgetMonth=m;render()}return}if(ev.target.id==='quickCapture'){ev.preventDefault();const title=ev.target.elements.title.value.trim();if(title&&change(s=>s.tasks.push({id:uid(),title,area:areaFilter||'Privat',repeat:'none',xp:20,done:[],created:day(),progress:0}))){filter='inbox';search='';msg('Quest in der Inbox erfasst.');render()}}if(ev.target.id==='taskSearch'){ev.preventDefault();search=ev.target.elements.query.value.trim();areaFilter=ev.target.elements.area.value;render()}});
 let displayedDay=day();function refreshDay(){if(displayedDay!==day()&&!$('#modal').open){displayedDay=day();render()}}window.addEventListener('focus',()=>{refreshDay();scheduleSync()});window.addEventListener('online',()=>scheduleSync());document.addEventListener('visibilitychange',()=>{refreshDay();scheduleSync()});setInterval(()=>{refreshDay();scheduleSync()},60000);
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));navigate(location.hash.slice(1));
 
-if(typeof globalThis.fetch==='function'&&typeof location.origin==='string'&&location.origin.startsWith('http'))diagnose(true);
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(accountMode){
+ initAccount();
+ window.addEventListener('beforeunload',event=>{if(accountReady&&meta.dirty){event.preventDefault();event.returnValue=''}});
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+ window.addEventListener('focus',()=>{if(accountReady)diagnose(true)});
+ document.addEventListener('visibilitychange',()=>{if(accountReady&&document.visibilityState==='visible')diagnose(true)});
+ if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).catch(()=>{});
+}else if(typeof globalThis.fetch==='function'&&typeof location.origin==='string'&&location.origin.startsWith('http'))diagnose(true);
+if(!accountMode&&'serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

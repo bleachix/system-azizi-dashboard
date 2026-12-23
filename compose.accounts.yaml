@@ -1,0 +1,33 @@
+services:
+  azizi:
+    build: .
+    env_file: .env
+    environment:
+      AZIZI_MODE: accounts
+      AZIZI_HOST: 0.0.0.0
+      AZIZI_DATA_DIR: /data
+      AZIZI_PUBLIC_ORIGIN: "https://${AZIZI_DOMAIN:?Set AZIZI_DOMAIN in .env}"
+      PORT: 8787
+    volumes:
+      - account-data:/data
+    restart: unless-stopped
+    init: true
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      AZIZI_DOMAIN: "${AZIZI_DOMAIN:?Set AZIZI_DOMAIN in .env}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.accounts:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    depends_on:
+      - azizi
+volumes:
+  account-data:
+  caddy-data:
+  caddy-config:

@@ -44,3 +44,7 @@ Ein zusätzlicher unabhängiger Produktreview priorisierte zuverlässige Geräte
 ### Erscheinungsbild 2.3.1
 
 31/31 automatisierte Tests bestanden. Die UI-Simulation prüft gespeichertes Design, Wechsel und unveränderte Geschäftsdaten; der Farbtest prüft zentrale Text-/Hintergrundpaare aller fünf Paletten auf mindestens 4,5:1 Kontrast. Reale Browser-/Safari-Abnahme weiterhin ausstehend.
+
+### Kontomodus 2.4
+
+33/33 automatisierte Tests bestanden. HTTP-Integration mit zwei Konten inklusive separater Daten/Revisionen, Einladungswiederverwendung, CSRF, Konto-ID-Header, Abmeldung, Passwort-Reset, Neustart und Abgrenzung zum privaten Altbestand; UI-Simulation prüft das Laden allein des angemeldeten Zustands und die Vermeidung gemeinsamer lokaler Daten. Keine echte Browser-, Docker- oder HTTPS-Hostabnahme. Online-only-Modus; Apple-Sync nicht freigegeben.

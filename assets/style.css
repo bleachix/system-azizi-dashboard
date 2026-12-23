@@ -24,3 +24,4 @@
 .theme-name{font-weight:650;font-size:13px}.theme-state{font-size:11px;color:var(--muted)}
 
 :root:not([data-theme="dark"]) .button:hover,:root:not([data-theme="dark"]) .icon-btn:hover{filter:brightness(.96)}
+.login-page{min-height:100dvh;display:grid;place-items:center}.login-shell{width:min(440px,100%);padding:20px;margin:0}.login-panel{padding:28px}.login-panel .brand{margin-bottom:28px}.login-panel h1{font-size:30px}.login-submit{width:100%;margin-top:20px}.login-panel [hidden]{display:none}

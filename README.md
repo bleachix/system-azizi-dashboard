@@ -95,3 +95,7 @@ Auf einem Entwicklungsrechner: `npm install --no-save playwright`, `npx playwrig
 ### Version 2.3.1 – Erscheinungsbild
 
 Unter **Einstellungen → Erscheinungsbild** zwischen Dunkel/Mint, Zartrosa, Dunkel/Rosé, Lavendel und Sand/Hell wählen. Das gewählte Design färbt das gesamte Dashboard einschließlich Navigation, Finanzansicht, Dialogen und Statusfarben. Es wird lokal im Browser gespeichert, unabhängig von den synchronisierten Finanz- und Aufgabendaten. Auf anderen Geräten kann ein eigenes Design ausgewählt werden.
+
+## Version 2.4 – getrennte Konten
+
+Optionaler Kontomodus mit Einladungsregistrierung, E-Mail/Passwort, getrennten SQLite-Datenbanken und Kontositzungen. Der bisherige lokale Modus bleibt Standard. Für ein öffentlich erreichbares, einladungsbeschränktes Zwei-Konten-Dashboard siehe [ACCOUNTS_SETUP.md](ACCOUNTS_SETUP.md). Hosting, HTTPS und reale iPhone-Abnahme sind noch einzurichten; Apple-Sync und Offline-Geschäftsdaten bleiben im Kontomodus deaktiviert.
